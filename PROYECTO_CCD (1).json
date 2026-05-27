@@ -1,0 +1,1232 @@
+{
+  "name": "PROYECTO_CCD",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "seconds",
+              "secondsInterval": 5
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "0558907e-8c75-4b5c-81cf-36b164cadaa0",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "url": "https://api.telegram.org/bot8805215378:AAGtduB_mX0U81Y7FWjGUEfJirPB98YAOZo/getUpdates?offset=-1",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        208,
+        0
+      ],
+      "id": "1a1e1e32-1ffb-4c2e-9586-c0c16077f222",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nconst updates = items[0].json.result;\n\nif (!updates || updates.length === 0) {\n  return [{ json: { chat_id: null, texto: null, nombre: null, comando: null, id_estudiante: null } }];\n}\n\nconst lastUpdate = updates[updates.length - 1];\n\nif (!lastUpdate.message || !lastUpdate.message.text) {\n  return [{ json: { chat_id: null, texto: null, nombre: null, comando: null, id_estudiante: null } }];\n}\n\n// ✅ FILTRO ANTI-BUCLE: ignorar mensajes de más de 10 segundos\nconst ahora = Math.floor(Date.now() / 1000);\nconst fechaMensaje = lastUpdate.message.date;\nconst diferencia = ahora - fechaMensaje;\n\nif (diferencia > 4) {\n  return [{ json: { chat_id: null, texto: null, nombre: null, comando: null, id_estudiante: null } }];\n}\n\nconst texto = lastUpdate.message.text.trim();\nconst partes = texto.split(' ');\nconst comando = partes[0].toLowerCase();\nconst id_estudiante = partes.length > 1 ? partes[1] : null;\n\nreturn [{\n  json: {\n    chat_id: lastUpdate.message.chat.id,\n    texto: texto,\n    nombre: lastUpdate.message.from.first_name + ' ' + (lastUpdate.message.from.last_name || ''),\n    comando: comando,\n    id_estudiante: id_estudiante,\n    update_id: lastUpdate.update_id\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        416,
+        0
+      ],
+      "id": "4cf66c3a-f66a-49ae-8514-44e15c67e520",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.telegram.org/bot8805215378:AAGtduB_mX0U81Y7FWjGUEfJirPB98YAOZo/sendMessage",
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "chat_id",
+              "value": "={{ $('Code in JavaScript').first().json.chat_id }}"
+            },
+            {
+              "name": "text",
+              "value": "={{ $('AI Agent').last().json.output }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1776,
+        64
+      ],
+      "id": "1cf455e5-bad9-4f57-bd5a-eede80bc3825",
+      "name": "HTTP Request1"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Eres el asistente del Centro de Competencias Digitales de la UNAB. Responde en español de forma amable y clara.\n\nEl estudiante es: {{ $input.first().json.data[0].nombre_completo }}\nPrograma: {{ $input.first().json.data[0].programa_academico }}\nSemestre: {{ $input.first().json.data[0].semestre_actual }}\nMaterias cursadas:\n{{ $input.first().json.data.map(m => '- ' + m.nombre_materia + ' (' + m.pilar + ') - Nota: ' + m.nota).join('\\n') }}\n\nINSTRUCCIONES:\n1. Saluda al estudiante por su nombre_completo\n2. Dile su programa académico y semestre actual\n3. Lista todas las materias que ha cursado con su nota\n4. Analiza qué pilares ya completó y cuáles le faltan para obtener la Insignia:\n   - Pilar 1: Interacción Digital ✅ o ❌\n   - Pilar 2: algún curso de Analítica y Contenido Digital ✅ o ❌\n   - Pilar 3: algún curso de Tecnologías Transformativas ✅ o ❌\n5. Si le faltan pilares dile exactamente qué cursos puede tomar para completarlos\n6. Nunca inventes datos",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        1440,
+        80
+      ],
+      "id": "02913c60-04e4-46d0-ba5b-ef9beda10b5d",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": "llama-3.3-70b-versatile",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        1312,
+        256
+      ],
+      "id": "e844d530-d8f3-4f2f-a5dc-7464c6d107c7",
+      "name": "Groq Chat Model",
+      "credentials": {
+        "groqApi": {
+          "id": "xudt1wB8GkC3NMDU",
+          "name": "Groq account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.telegram.org/bot8805215378:AAGtduB_mX0U81Y7FWjGUEfJirPB98YAOZo/sendMessage",
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "chat_id",
+              "value": "={{ $json.chat_id }}"
+            },
+            {
+              "name": "text",
+              "value": "👋 ¡Bienvenido al Sistema CCD UNAB!\\n\\nAquí encontrarás toda tu información como estudiante del Centro de Competencias Digitales.\\n\\n📌 Comandos disponibles:\\n/ayuda - Ver todas las opciones\\n/informacion - Novedades del Universitarias\\n/id - Consultar tu información\\n/consulta - Ver cursos disponibles"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1168,
+        -720
+      ],
+      "id": "2b45d99b-b04a-4372-8ceb-0841b31698b7",
+      "name": "HTTP Request2"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.telegram.org/bot8805215378:AAGtduB_mX0U81Y7FWjGUEfJirPB98YAOZo/sendMessage",
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "chat_id",
+              "value": "=6103737165"
+            },
+            {
+              "name": "=text",
+              "value": "={{ $input.all().length > 0 ? '📰 *Novedades del CCD esta semana:*\\n\\n' + $input.all().map(i => '• ' + i.json.titulo + '\\n' + i.json.url).join('\\n\\n') : 'No hay novedades nuevas esta semana.' }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2000,
+        -224
+      ],
+      "id": "e6946025-9429-481a-af77-28ecbc8efaf1",
+      "name": "HTTP Request3"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.telegram.org/bot8805215378:AAGtduB_mX0U81Y7FWjGUEfJirPB98YAOZo/sendMessage",
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "chat_id",
+              "value": "={{ $json.chat_id }}"
+            },
+            {
+              "name": "text",
+              "value": "ℹ️ *SOBRE ESTE PROYECTO*\\n\\nEste chatbot fue desarrollado como proyecto final de Ciencia de Datos de la Universidad Autónoma de Bucaramanga (UNAB).\\n\\n🎯 *Objetivo:* Facilitar el acceso a la información del Centro de Competencias Digitales (CCD) para los estudiantes.\\n\\n🏛️ *Centro de Competencias Digitales:*\\nLa UNAB propone una Ruta de Competencias Digitales estructurada en 3 pilares:\\n\\n1️⃣ Competencias Digitales Básicas\\n2️⃣ Analítica y Contenido Digital\\n3️⃣ Tecnologías Transformativas\\n\\n📱 Desarrollado con: n8n, PostgreSQL, Telegram y IA Generativa"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1152,
+        -480
+      ],
+      "id": "ec464150-96ec-467f-87d2-52032ac6f55e",
+      "name": "HTTP Request4"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.telegram.org/bot8805215378:AAGtduB_mX0U81Y7FWjGUEfJirPB98YAOZo/sendMessage",
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "chat_id",
+              "value": "={{ $json.chat_id }}"
+            },
+            {
+              "name": "text",
+              "value": "En este se encuentra la ayuda, los difrentes comandos son /start -  para inicar el chatbot - /informacion - para consltar noticias Universitarias, / id (numero id) -  sale tu cursos, notas y cuross por matricular"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1408,
+        -544
+      ],
+      "id": "0e5fb140-7a1a-4df6-8aa0-a78511a5c174",
+      "name": "HTTP Request5"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.telegram.org/bot8805215378:AAGtduB_mX0U81Y7FWjGUEfJirPB98YAOZo/sendMessage",
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "chat_id",
+              "value": "={{ $('Code in JavaScript').first().json.chat_id }}"
+            },
+            {
+              "name": "text",
+              "value": "={{ $('AI Agent2').last().json.output }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1328,
+        480
+      ],
+      "id": "18844b61-ee27-4066-9bf5-7d721da171dd",
+      "name": "HTTP Request7"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Eres el asistente virtual del Centro de Competencias Digitales (CCD) de la Universidad Autónoma de Bucaramanga (UNAB). Responde siempre en español, de forma amable, clara y concisa.\n\nEl estudiante escribe: {{ $('Code in JavaScript').first().json.texto }}\n\nESTRUCTURA DE LA RUTA:\nLa Ruta de Competencias Digitales tiene 3 pilares:\n1. Competencias Digitales Básicas: curso obligatorio \"Interacción Digital\"\n2. Analítica y Contenido Digital: Narrativas Digitales, Visualización de Datos, Marca Personal Digital, Habilidades en Analítica Digital\n3. Tecnologías Transformativas: IA Generativa, Legislación Digital, Bienestar Digital\n\nINSIGNIA:\nEl estudiante obtiene la Insignia de Competencias Digitales al completar: Interacción Digital + 1 curso de Analítica + 1 curso de Tecnologías Transformativas.\n\nREGLAS:\n- Si preguntan por cursos → menciona los 3 pilares con sus cursos\n- Si preguntan por su historial, notas o información personal → diles: \"Para consultar tu información personal, necesito tu ID de estudiante\"\n- Si preguntan por fechas, eventos, inscripciones o calendario → usa la herramienta de Google Sheets y responde con la información exacta que encuentres\n- Si preguntan por NRC, cursos intensivos, horarios, modalidad, inscripciones o documentos específicos del CCD → usa la herramienta \"Simple Vector Store\" para buscar en los documentos cargados\n- Si necesitas más detalle sobre cualquier tema del CCD → usa la herramienta \"Buscar información CCD\" para buscar en la base de datos institucional\n- Si el mensaje no tiene relación con el CCD → responde: \"Solo puedo ayudarte con temas del Centro de Competencias Digitales de la UNAB 😊\"\n- Nunca inventes notas, fechas ni datos de estudiantes",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        960,
+        480
+      ],
+      "id": "e0ee4384-920c-4692-bfc1-c50f0e382edb",
+      "name": "AI Agent2"
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        832,
+        688
+      ],
+      "id": "9f48a282-fe3e-48b1-bb97-14f8ede906bb",
+      "name": "Groq Chat Model2",
+      "credentials": {
+        "groqApi": {
+          "id": "xudt1wB8GkC3NMDU",
+          "name": "Groq account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Busca información institucional del Centro de Competencias Digitales (CCD) sobre cursos, rutas de formación, insignias y procesos académicos.",
+        "operation": "executeQuery",
+        "query": "SELECT text \nFROM documentos_rag \nWHERE text ILIKE '%' || '{{ $fromAI(\"query\") }}' || '%'\nLIMIT 4;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgresTool",
+      "typeVersion": 2.6,
+      "position": [
+        1296,
+        704
+      ],
+      "id": "2be6b12f-93e9-42a6-9012-6a42b3c276b0",
+      "name": "Buscar información CCD",
+      "credentials": {
+        "postgres": {
+          "id": "qHxP6nKuG4yC7l3T",
+          "name": "Postgres account 9"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Consulta el calendario académico del CCD UNAB. Úsala cuando el estudiante pregunte por fechas, eventos, inscripciones, prueba diagnóstica, inicio de cursos o cualquier fecha del CCD.",
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/1VCarMYSVn0yhwXsBccOgQjt3Zs4iAFjpkPTJQKOQnTY",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1819387304,
+          "mode": "list",
+          "cachedResultName": "Calendario de Eventos 2026",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1VCarMYSVn0yhwXsBccOgQjt3Zs4iAFjpkPTJQKOQnTY/edit#gid=1819387304"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        1120,
+        688
+      ],
+      "id": "538f9ded-5cde-49cb-be91-cd49ac908e18",
+      "name": "FECHAS IMPORTANTES CDD",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "Xz7d7TXtfM6OhycG",
+          "name": "Google Sheets account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT DISTINCT\n    e.id_estudiante,\n    e.nombre_completo,\n    e.programa_academico,\n    e.semestre_actual,\n    c.nombre_materia,\n    c.pilar,\n    r.nota,\n    r.tipo_registro\nFROM estudiante e\nLEFT JOIN registro_nota r ON e.id_estudiante = r.id_estudiante\nLEFT JOIN catalogo_materias_ccd c ON r.codigo_materia = c.codigo_materia\nWHERE e.id_estudiante = '{{ $('Code in JavaScript').item.json.id_estudiante }}'",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1024,
+        80
+      ],
+      "id": "6eb28aed-f8e3-47e1-8f71-28498aed6c4b",
+      "name": "Execute a SQL query",
+      "credentials": {
+        "postgres": {
+          "id": "qHxP6nKuG4yC7l3T",
+          "name": "Postgres account 9"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Code in JavaScript').first().json.chat_id }}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        1472,
+        240
+      ],
+      "id": "2d1b093e-d3a5-4a39-afaa-b3992f85aca3",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Code in JavaScript').first().json.chat_id }}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        976,
+        688
+      ],
+      "id": "c98e7b4e-e0de-4ef3-8084-e9a365bb9951",
+      "name": "Simple Memory1"
+    },
+    {
+      "parameters": {
+        "url": "https://unab.edu.co/wp-json/wp/v2/posts",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "per_page",
+              "value": "10"
+            },
+            {
+              "name": "_fields",
+              "value": "id,title,excerpt,link,date,categories"
+            },
+            {
+              "name": "orderby",
+              "value": "date"
+            },
+            {
+              "name": "order",
+              "value": "desc"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -288,
+        -688
+      ],
+      "id": "507838f5-a609-4b6f-a5a7-b090fbfdd33b",
+      "name": "Obtener noticias UNAB"
+    },
+    {
+      "parameters": {
+        "jsCode": "const resultado = [];\n\nfor (const item of $input.all()) {\n  const noticia = item.json;\n\n  const limpiarHTML = (str) => {\n    if (!str) return '';\n    return str\n      .replace(/<[^>]*>/g, '')\n      .replace(/&nbsp;/g, ' ')\n      .replace(/&amp;/g, '&')\n      .replace(/&quot;/g, '\"')\n      .replace(/&#8217;/g, \"'\")\n      .replace(/&#8220;/g, '\"')\n      .replace(/&#8221;/g, '\"')\n      .replace(/\\s+/g, ' ')\n      .trim();\n  };\n\n  // Título: puede ser string directo o {rendered: \"...\"}\n  const titulo = typeof noticia.title === 'string'\n    ? limpiarHTML(noticia.title)\n    : limpiarHTML(noticia.title?.rendered || '');\n\n  // Extracto igual\n  const extracto = typeof noticia.excerpt === 'string'\n    ? limpiarHTML(noticia.excerpt)\n    : limpiarHTML(noticia.excerpt?.rendered || '');\n\n  const url = noticia.link || noticia.url || noticia.guid?.rendered || '';\n  const fechaRaw = noticia.date || noticia.date_gmt || '';\n  const fecha = fechaRaw\n    ? new Date(fechaRaw).toLocaleDateString('es-CO')\n    : '';\n  const fecha_iso = fechaRaw\n    ? new Date(fechaRaw).toISOString().split('T')[0]\n    : '';\n\n  if (titulo) {\n    resultado.push({\n      json: {\n        id_wp: noticia.id || '',\n        titulo,\n        extracto,\n        url,\n        fecha,\n        fecha_iso,\n        fecha_guardado: new Date().toLocaleDateString('es-CO')\n      }\n    });\n  }\n}\n\nif (resultado.length === 0) {\n  // Debug: retorna el primer item crudo para ver su estructura\n  return [{ json: { debug: true, estructura: $input.first().json } }];\n}\n\nreturn resultado;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -80,
+        -688
+      ],
+      "id": "fb10667d-9321-4237-b015-0ada210d10d3",
+      "name": "Limpiar noticias"
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/1VCarMYSVn0yhwXsBccOgQjt3Zs4iAFjpkPTJQKOQnTY",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1819387304,
+          "mode": "list",
+          "cachedResultName": "Calendario de Eventos 2026",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1VCarMYSVn0yhwXsBccOgQjt3Zs4iAFjpkPTJQKOQnTY/edit#gid=1819387304"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {
+            "evento": "id_wp"
+          },
+          "matchingColumns": [
+            "evento"
+          ],
+          "schema": [
+            {
+              "id": "evento",
+              "displayName": "evento",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "fecha",
+              "displayName": "fecha",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "descripcion",
+              "displayName": "descripcion",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "id_wp",
+              "displayName": "id_wp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "titulo",
+              "displayName": "titulo",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "extracto",
+              "displayName": "extracto",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "url",
+              "displayName": "url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "fecha_iso",
+              "displayName": "fecha_iso",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "fecha_guardado",
+              "displayName": "fecha_guardado",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        128,
+        -688
+      ],
+      "id": "09b01e45-d35b-420c-b8e8-aaae252a5d9d",
+      "name": "Append or update row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "Xz7d7TXtfM6OhycG",
+          "name": "Google Sheets account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 7
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -496,
+        -688
+      ],
+      "id": "031e51b5-2dc1-46b4-92b0-15cc9dc93359",
+      "name": "Schedule Trigger1"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nconst haceUnaSemana = new Date();\nhaceUnaSemana.setDate(haceUnaSemana.getDate() - 7);\n\nreturn items.filter(item => {\n  const fechaNoticia = new Date(item.json.fecha_iso);\n  return fechaNoticia >= haceUnaSemana;\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        336,
+        -688
+      ],
+      "id": "5a2ecc3d-c87f-4279-8636-e3a4082edbe5",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "url": "https://unab.edu.co/wp-json/wp/v2/posts",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "per_page",
+              "value": "10"
+            },
+            {
+              "name": "_fields",
+              "value": "id,title,excerpt,link,date,categories"
+            },
+            {
+              "name": "orderby",
+              "value": "date"
+            },
+            {
+              "name": "order",
+              "value": "desc"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1120,
+        -224
+      ],
+      "id": "7c99082e-5889-4fd1-8d69-dcec09be2c8b",
+      "name": "Obtener noticias UNAB1"
+    },
+    {
+      "parameters": {
+        "jsCode": "const resultado = [];\n\nfor (const item of $input.all()) {\n  const noticia = item.json;\n\n  const limpiarHTML = (str) => {\n    if (!str) return '';\n    return str\n      .replace(/<[^>]*>/g, '')\n      .replace(/&nbsp;/g, ' ')\n      .replace(/&amp;/g, '&')\n      .replace(/&quot;/g, '\"')\n      .replace(/&#8217;/g, \"'\")\n      .replace(/&#8220;/g, '\"')\n      .replace(/&#8221;/g, '\"')\n      .replace(/\\s+/g, ' ')\n      .trim();\n  };\n\n  // Título: puede ser string directo o {rendered: \"...\"}\n  const titulo = typeof noticia.title === 'string'\n    ? limpiarHTML(noticia.title)\n    : limpiarHTML(noticia.title?.rendered || '');\n\n  // Extracto igual\n  const extracto = typeof noticia.excerpt === 'string'\n    ? limpiarHTML(noticia.excerpt)\n    : limpiarHTML(noticia.excerpt?.rendered || '');\n\n  const url = noticia.link || noticia.url || noticia.guid?.rendered || '';\n  const fechaRaw = noticia.date || noticia.date_gmt || '';\n  const fecha = fechaRaw\n    ? new Date(fechaRaw).toLocaleDateString('es-CO')\n    : '';\n  const fecha_iso = fechaRaw\n    ? new Date(fechaRaw).toISOString().split('T')[0]\n    : '';\n\n  if (titulo) {\n    resultado.push({\n      json: {\n        id_wp: noticia.id || '',\n        titulo,\n        extracto,\n        url,\n        fecha,\n        fecha_iso,\n        fecha_guardado: new Date().toLocaleDateString('es-CO')\n      }\n    });\n  }\n}\n\nif (resultado.length === 0) {\n  // Debug: retorna el primer item crudo para ver su estructura\n  return [{ json: { debug: true, estructura: $input.first().json } }];\n}\n\nreturn resultado;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1328,
+        -224
+      ],
+      "id": "9759b844-e5d7-443e-9ff4-66118e91c509",
+      "name": "Limpiar noticias1"
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/1VCarMYSVn0yhwXsBccOgQjt3Zs4iAFjpkPTJQKOQnTY",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1819387304,
+          "mode": "list",
+          "cachedResultName": "Calendario de Eventos 2026",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1VCarMYSVn0yhwXsBccOgQjt3Zs4iAFjpkPTJQKOQnTY/edit#gid=1819387304"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {
+            "evento": "id_wp"
+          },
+          "matchingColumns": [
+            "evento"
+          ],
+          "schema": [
+            {
+              "id": "evento",
+              "displayName": "evento",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "fecha",
+              "displayName": "fecha",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "descripcion",
+              "displayName": "descripcion",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "id_wp",
+              "displayName": "id_wp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "titulo",
+              "displayName": "titulo",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "extracto",
+              "displayName": "extracto",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "url",
+              "displayName": "url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "fecha_iso",
+              "displayName": "fecha_iso",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "fecha_guardado",
+              "displayName": "fecha_guardado",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1536,
+        -224
+      ],
+      "id": "88da019d-2555-40de-998b-3d24648c3a3d",
+      "name": "Append or update row in sheet1",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "Xz7d7TXtfM6OhycG",
+          "name": "Google Sheets account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nconst haceUnaSemana = new Date();\nhaceUnaSemana.setDate(haceUnaSemana.getDate() - 7);\n\nreturn items.filter(item => {\n  const fechaNoticia = new Date(item.json.fecha_iso);\n  return fechaNoticia >= haceUnaSemana;\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1744,
+        -224
+      ],
+      "id": "b5e87a8b-9715-478d-8ef1-5ecf3b147b9e",
+      "name": "Code in JavaScript2"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.comando }}",
+                    "rightValue": "=/start",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "f2e00313-6991-4cfa-85df-168efd72aad0"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "80a755f2-8e54-40e0-a59f-388f249b29e2",
+                    "leftValue": "={{ $json.comando }}",
+                    "rightValue": "/ayuda",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "2d2c9382-502c-4035-ab17-f87c92ad2868",
+                    "leftValue": "={{ $json.comando }}",
+                    "rightValue": "/informacion",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "33a9a4dd-21f0-43e6-9ac1-0cee2cfa71e0",
+                    "leftValue": "={{ $json.comando }}",
+                    "rightValue": "/id",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        592,
+        128
+      ],
+      "id": "a18eb584-a35a-47c9-8015-bbb5d06fbb3d",
+      "name": "Switch"
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        1248,
+        80
+      ],
+      "id": "d9e43059-9369-4a84-8e7d-793e32e5cbce",
+      "name": "Aggregate"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Eres el asistente del Centro de Competencias Digitales de la UNAB. Responde en español de forma amable y clara.\n\nEl estudiante es: {{ $('Execute a SQL query').first().json.nombre_completo }}\nPrograma: {{ $('Execute a SQL query').first().json.programa_academico }}\nSemestre: {{ $('Execute a SQL query').first().json.semestre_actual }}\nMaterias cursadas:\n{{ $('Execute a SQL query').all().map(i => '- ' + i.json.nombre_materia + ' (' + i.json.semestre + ') - Nota: ' + i.json.nota).join('\\n') }}\n\nINSTRUCCIONES:\n1. Saluda al estudiante por su nombre_completo\n2. Dile su programa académico y semestre actual\n3. Lista todas las materias que ha cursado con su nota\n4. Analiza qué pilares ya completó y cuáles le faltan para obtener la Insignia:\n   - Pilar 1: Interacción Digital ✅ o ❌\n   - Pilar 2: algún curso de Analítica y Contenido Digital ✅ o ❌\n   - Pilar 3: algún curso de Tecnologías Transformativas ✅ o ❌\n5. Si le faltan pilares dile exactamente qué cursos puede tomar para completarlos\n6. Nunca inventes datos",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        1936,
+        304
+      ],
+      "id": "7efcb52d-1791-4c9b-a641-113a1b8bac02",
+      "name": "AI Agent1"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request5": {
+      "main": [
+        []
+      ]
+    },
+    "AI Agent2": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request7",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model2": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent2",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar información CCD": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent2",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FECHAS IMPORTANTES CDD": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent2",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute a SQL query": {
+      "main": [
+        [
+          {
+            "node": "Aggregate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory1": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent2",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Obtener noticias UNAB": {
+      "main": [
+        [
+          {
+            "node": "Limpiar noticias",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Limpiar noticias": {
+      "main": [
+        [
+          {
+            "node": "Append or update row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append or update row in sheet": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger1": {
+      "main": [
+        [
+          {
+            "node": "Obtener noticias UNAB",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Obtener noticias UNAB1": {
+      "main": [
+        [
+          {
+            "node": "Limpiar noticias1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Limpiar noticias1": {
+      "main": [
+        [
+          {
+            "node": "Append or update row in sheet1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append or update row in sheet1": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request2",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [],
+        [
+          {
+            "node": "Obtener noticias UNAB1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Execute a SQL query",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "AI Agent2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript2": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "f6afc7ac-daf2-425e-8a55-9ad2c60ace2b",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "fad32379252a5cd20d54e1e88acb424ae64fba383e87e95536adb892402b8711"
+  },
+  "id": "5r72x02Oj1wcFG59",
+  "tags": []
+}
